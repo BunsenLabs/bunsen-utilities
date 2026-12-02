@@ -2,7 +2,7 @@
 #
 #    bl-restart: a script to restart all instances of a process name
 #    Copyright (C) 2015 damo    <damo@bunsenlabs.org>
-#    Copyright (C) 2015-2021  John Crawley <john@bunsenlabs.org>
+#    Copyright (C) 2015-2026  John Crawley <john@bunsenlabs.org>
 #
 #    This program is free software: you can redistribute it and/or modify
 #    it under the terms of the GNU General Public License as published by
@@ -27,6 +27,7 @@ Optional arguments:
     -h | --help  Show this message (no other options are supported at this time)
 
 Each running process is stopped with SIGTERM.
+Processes still running after a timeout are killed with SIGKILL.
 
 All previously running commands are then re-run, forked and disowned,
 with any duplicates removed.
@@ -52,21 +53,25 @@ pgrep -x -u "$USER" "$name" >/dev/null || {
 }
 
 declare -A commands # associative array
+targetpids=()
 tailpids=()
 index=1
-while read -r pid cmd; do
-    [[ -n $pid ]] || { echo "$0: no $name processes found belonging to $USER" >&2; exit 1;}
-    commands["$cmd"]=C${index} # duplicate commands will be launched only once
-    mapfile -d '' -t "C${index}" < "/proc/${pid}/cmdline" # use NULL delimiter to split cmdline into array C$index
+while read -r pid; do
+    [[ -n $pid ]] || continue
+    # Convert null bytes to spaces for the key
+    cmd_key=$(tr '\0' ' ' < "/proc/${pid}/cmdline") || continue
+    # Since we just read the file successfully, this is highly likely to succeed.
+    mapfile -d '' -t "C${index}" < "/proc/${pid}/cmdline" || continue # use NULL delimiter to split cmdline into array C$index
+    commands["$cmd_key"]=C${index} # duplicate commands will be launched only once
     (( index++ ))
-    kill -TERM "$pid" || { echo "$0: ERROR: failed to kill $pid" >&2; exit 1;}
+    targetpids+=("$pid")
+    kill -TERM "$pid" || continue
     tail -f /dev/null --pid="$pid" & tailpids+=($!) # wait in background for process to die
-done <<< "$(pgrep -ax "$name" -u "$USER")"
+done <<< "$(pgrep -x "$name" -u "$USER")"
 # an extra "tail" process for each killed process is the price of being able to "wait" for them to close
 # "wait" can only wait for children of this script
 
-trap 'exit 1' SIGUSR1
-{ sleep $wait_timeout; echo "$0: Some processes still running after $wait_timeout, killing $0" >&2; kill -s SIGUSR1 $$; } & sleep_pid=$!
+{ sleep $wait_timeout; for pid in "${targetpids[@]}"; do kill -9 "$pid" 2>/dev/null; done; } & sleep_pid=$!
 
 wait "${tailpids[@]}" # wait till all forked tail commands have terminated
 
