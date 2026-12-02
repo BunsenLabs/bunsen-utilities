@@ -1,3 +1,12 @@
+bunsen-utilities (13.4-1) carbon; urgency=medium
+
+  * bl-restart: refactor code, add KILL after timeout.
+  * bl-conky-session: refactor and enable custom session.
+  * bl-conky-manager: allow sending of xwayland conkys to chosen desktop.
+  * Add some small code improvemets.
+
+ -- John Crawley <john@bunsenlabs.org>  Wed, 02 Dec 2026 11:33:54 +0900
+
 bunsen-utilities (13.3-1) carbon; urgency=medium
 
   * Conky Manager: Bugfix: fix handling of case where all conkys are killed.
