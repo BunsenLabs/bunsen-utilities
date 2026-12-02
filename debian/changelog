@@ -1,3 +1,10 @@
+bunsen-utilities (13.4.1-1) carbon; urgency=medium
+
+  * Lintian fix: install systemd timer to /usr/lib, not /lib
+  * Update standards version to 4.7.2
+
+ -- John Crawley <john@bunsenlabs.org>  Wed, 02 Dec 2026 12:04:32 +0900
+
 bunsen-utilities (13.4-1) carbon; urgency=medium
 
   * bl-restart: refactor code, add KILL after timeout.
